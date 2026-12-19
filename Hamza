@@ -1,0 +1,429 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = Workspace.CurrentCamera
+
+local OWNER_USERNAME = "Hamzasaifi123321"
+local OWNER_INSTAGRAM = "Hamza_bbu_001"
+local OWNER_DISCORD = "ilovesab0096"
+
+if playerGui:FindFirstChild("AuraHubGui") then playerGui.AuraHubGui:Destroy() end
+
+local State = {
+	Normal = {
+		BlackHole = { Enabled = false, Speed = 6, Size = 6, Height = 5 },
+		Crown = { Enabled = false, Speed = 5, Size = 5, Height = 4 },
+		Trophy = { Enabled = false, Speed = 5, Size = 6, Height = 3 },
+	},
+	Special = {
+		UFO = { Enabled = false, OrbitHead = true, Speed = 6, Size = 5, Height = 6, RailgunEquipped = false, BlasterEquipped = false, Flying = false, AutoShoot = false, ClickShoot = false, CycleIndex = 0, Pos = Vector3.new(0, 12, 0) },
+		OrbitSwords = false,
+		Swords = { Dark = false, Light = false, Fire = false, Water = false, BlackHole = false },
+		Magic = { BookEnabled = false, StaffEnabled = false },
+	},
+	Settings = { UiScale = 100, AntiLag = false },
+}
+local function loadOwnerAvatar(imageLabel, username)
+	imageLabel.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+	task.spawn(function()
+		local okU, uid = pcall(function() return Players:GetUserIdFromNameAsync(username) end)
+		if not okU or not uid then return end
+		local okT, url = pcall(function() return Players:GetUserThumbnailAsync(uid, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+		if okT and url and imageLabel.Parent then imageLabel.Image = url end
+	end)
+end
+
+local shakeIntensity = 0
+local function addCameraShake(amount) shakeIntensity = math.max(shakeIntensity, amount) end
+
+local darkCC = Lighting:FindFirstChild("AuraHubDarkCC") or Instance.new("ColorCorrectionEffect")
+darkCC.Name = "AuraHubDarkCC"; darkCC.Parent = Lighting
+
+local function pulseScreenDark(duration, b, c)
+	TweenService:Create(darkCC, TweenInfo.new(0.25), { Brightness = b or -0.55, Contrast = c or 0.35, Saturation = -0.35 }):Play()
+	task.delay(duration or 2.2, function()
+		if darkCC.Parent then TweenService:Create(darkCC, TweenInfo.new(0.6), { Brightness = 0, Contrast = 0, Saturation = 0 }):Play() end
+	end)
+end
+local gui = Instance.new("ScreenGui")
+gui.Name = "AuraHubGui"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.Parent = playerGui
+
+local loadingFrame = Instance.new("Frame")
+loadingFrame.Size = UDim2.fromScale(1, 1); loadingFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0); loadingFrame.BorderSizePixel = 0; loadingFrame.ZIndex = 100; loadingFrame.Parent = gui
+
+local stageHolder = Instance.new("Frame")
+stageHolder.Size = UDim2.fromScale(0.72, 0.72); stageHolder.Position = UDim2.fromScale(0.5, 0.5); stageHolder.AnchorPoint = Vector2.new(0.5, 0.5); stageHolder.BackgroundTransparency = 1; stageHolder.ZIndex = 101; stageHolder.Parent = loadingFrame
+
+local rings = {}
+for i, spec in ipairs({ {0.66,10,Color3.fromRGB(145,45,255)}, {0.54,8,Color3.fromRGB(190,90,255)}, {0.42,7,Color3.fromRGB(115,25,235)}, {0.30,6,Color3.fromRGB(220,140,255)}, {0.18,5,Color3.fromRGB(80,10,170)} }) do
+	local r = Instance.new("Frame"); r.Size = UDim2.fromScale(spec[1], spec[1]); r.Position = UDim2.fromScale(0.5, 0.5); r.AnchorPoint = Vector2.new(0.5, 0.5); r.BackgroundTransparency = 1; r.ZIndex = 102 + i; r.Parent = stageHolder
+	Instance.new("UICorner", r).CornerRadius = UDim.new(1, 0)
+	local st = Instance.new("UIStroke", r); st.Thickness = spec[2]; st.Color = spec[3]
+	table.insert(rings, { frame = r, stroke = st, base = spec[1] })
+end
+local function makeSpeaker(x)
+	local box = Instance.new("Frame"); box.Size = UDim2.fromScale(0.12, 0.34); box.Position = UDim2.fromScale(x, 0.68); box.AnchorPoint = Vector2.new(0.5, 0.5); box.BackgroundColor3 = Color3.fromRGB(16, 16, 22); box.ZIndex = 108; box.Parent = stageHolder
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 10); Instance.new("UIStroke", box).Color = Color3.fromRGB(0, 235, 255)
+	return box
+end
+local speakerL, speakerR = makeSpeaker(0.32), makeSpeaker(0.68)
+
+local remixBanner = Instance.new("TextLabel"); remixBanner.Size = UDim2.fromScale(0.34, 0.07); remixBanner.Position = UDim2.fromScale(0.5, 0.80); remixBanner.AnchorPoint = Vector2.new(0.5, 0.5); remixBanner.BackgroundColor3 = Color3.fromRGB(22, 10, 42); remixBanner.TextColor3 = Color3.fromRGB(235, 210, 255); remixBanner.Font = Enum.Font.GothamBold; remixBanner.TextScaled = true; remixBanner.Text = "Summer Song Remix"; remixBanner.ZIndex = 110; remixBanner.Parent = stageHolder
+Instance.new("UICorner", remixBanner).CornerRadius = UDim.new(0, 8)
+
+local auraFolder = Instance.new("Folder"); auraFolder.Name = "AuraHubModels"; auraFolder.Parent = Workspace
+local vfxFolder = Instance.new("Folder"); vfxFolder.Name = "AuraHubVFX"; vfxFolder.Parent = Workspace
+
+local function makePart(name, size, color, mat, parent, shape, trans)
+	local p = Instance.new("Part"); p.Name = name; p.Size = size; p.Color = color; p.Material = mat or Enum.Material.Neon; p.Shape = shape or Enum.PartType.Block; p.Anchored = true; p.CanCollide = false; p.CastShadow = false; p.Transparency = trans or 0; p.Parent = parent
+	return p
+end
+
+local function attachGlow(part, color, range, brightness, rate)
+	local l = Instance.new("PointLight"); l.Color = color; l.Range = range or 18; l.Brightness = brightness or 3.5; l.Parent = part
+	local pe = Instance.new("ParticleEmitter"); pe.Name = "AuraParticles"; pe:SetAttribute("BaseRate", rate or 16); pe.Color = ColorSequence.new(color); pe.Lifetime = NumberRange.new(0.35, 0.85); pe.Rate = rate or 16; pe.LightEmission = 1; pe.Parent = part
+end
+local blackHoleModel = Instance.new("Model"); blackHoleModel.Parent = auraFolder
+local bhCore = makePart("Core", Vector3.new(4,4,4), Color3.new(), Enum.Material.SmoothPlastic, blackHoleModel, Enum.PartType.Ball)
+local bhHalo = makePart("Halo", Vector3.new(4.6,4.6,4.6), Color3.fromRGB(145,35,255), Enum.Material.Neon, blackHoleModel, Enum.PartType.Ball, 0.78)
+local bhRings = {}
+for i = 1, 5 do table.insert(bhRings, { part = makePart("Ring"..i, Vector3.new(6+i*1.4,0.25,6+i*1.4), Color3.new(1,1,1), Enum.Material.Neon, blackHoleModel, Enum.PartType.Cylinder), base = 6+i*1.4, idx = i }) end
+
+local groundLightPart = makePart("GroundLightPart", Vector3.one, Color3.fromRGB(165,45,255), Enum.Material.Neon, auraFolder, Enum.PartType.Ball, 1)
+local groundLight = Instance.new("PointLight"); groundLight.Color = Color3.fromRGB(165,45,255); groundLight.Range = 30; groundLight.Brightness = 7; groundLight.Enabled = false; groundLight.Parent = groundLightPart
+
+local crownModel = Instance.new("Model"); crownModel.Parent = auraFolder
+local crownBase = makePart("Base", Vector3.new(4.2,1.3,4.2), Color3.fromRGB(245,185,25), Enum.Material.Metal, crownModel, Enum.PartType.Cylinder)
+local crownTrim = makePart("Trim", Vector3.new(4.45,0.32,4.45), Color3.fromRGB(255,235,130), Enum.Material.Neon, crownModel, Enum.PartType.Cylinder)
+local crownSpikes = {}
+for i = 1, 8 do table.insert(crownSpikes, makePart("Spike"..i, Vector3.new(0.5,2,0.5), Color3.fromRGB(255,215,70), Enum.Material.Neon, crownModel)) end
+attachGlow(crownBase, Color3.fromRGB(255,205,60), 16, 3, 10)
+
+local trophyModel = Instance.new("Model"); trophyModel.Parent = auraFolder
+local trophyBase = makePart("Base", Vector3.new(3.4,0.9,3.4), Color3.fromRGB(35,30,45), Enum.Material.Marble, trophyModel)
+local trophyStem = makePart("Stem", Vector3.new(1.1,2.6,1.1), Color3.fromRGB(255,205,45), Enum.Material.Metal, trophyModel)
+local trophyCup  = makePart("Cup",  Vector3.new(4,3.2,4), Color3.fromRGB(255,215,65), Enum.Material.Metal, trophyModel, Enum.PartType.Cylinder)
+local trophyRim  = makePart("Rim",  Vector3.new(4.25,0.45,4.25), Color3.fromRGB(255,245,170), Enum.Material.Neon, trophyModel, Enum.PartType.Cylinder)
+attachGlow(trophyCup, Color3.fromRGB(255,210,70), 18, 3.5, 12)
+local ufoModel = Instance.new("Model"); ufoModel.Parent = auraFolder
+local ufoBody = makePart("Body", Vector3.new(8.2,1.5,8.2), Color3.fromRGB(35,40,52), Enum.Material.Metal, ufoModel, Enum.PartType.Cylinder)
+local ufoRing = makePart("Ring", Vector3.new(9.2,0.35,9.2), Color3.fromRGB(60,210,255), Enum.Material.Neon, ufoModel, Enum.PartType.Cylinder)
+local ufoDome = makePart("Dome", Vector3.new(4,2.4,4), Color3.fromRGB(110,240,255), Enum.Material.Glass, ufoModel, Enum.PartType.Ball, 0.25)
+local railgunPart = makePart("RailgunTop", Vector3.new(1.2,1.2,6.8), Color3.fromRGB(80,190,255), Enum.Material.Neon, ufoModel)
+local blasterPart = makePart("RailBlasterBottom", Vector3.new(2.2,1.7,8.2), Color3.fromRGB(25,130,255), Enum.Material.Neon, ufoModel)
+local swordConfigs = {
+	Dark      = { blade = Color3.fromRGB(38,12,68),   edge = Color3.fromRGB(155,65,255), guard = Color3.fromRGB(25,20,35) },
+	Light     = { blade = Color3.fromRGB(255,252,230), edge = Color3.fromRGB(255,235,130), guard = Color3.fromRGB(235,200,90) },
+	Fire      = { blade = Color3.fromRGB(255,90,20),   edge = Color3.fromRGB(255,210,60),  guard = Color3.fromRGB(65,22,18) },
+	Water     = { blade = Color3.fromRGB(20,155,255),  edge = Color3.fromRGB(140,240,255), guard = Color3.fromRGB(20,55,95) },
+	BlackHole = { blade = Color3.fromRGB(8,8,12),     edge = Color3.fromRGB(170,40,255),  guard = Color3.fromRGB(45,15,75) },
+}
+local swordOrder = { "Dark", "Light", "Fire", "Water", "BlackHole" }
+local swordModels = {}
+for name, cfg in pairs(swordConfigs) do
+	local m = Instance.new("Model"); m.Parent = auraFolder
+	local root = makePart("Root", Vector3.new(0.5,5.2,1.15), cfg.blade, Enum.Material.Neon, m)
+	local core = makePart("Core", Vector3.new(0.75,4.4,0.35), cfg.edge, Enum.Material.Neon, m)
+	local guard = makePart("Guard", Vector3.new(0.85,0.45,2.4), cfg.guard, Enum.Material.Metal, m)
+	local grip = makePart("Grip", Vector3.new(0.42,1.3,0.42), Color3.fromRGB(30,30,38), Enum.Material.SmoothPlastic, m)
+	attachGlow(root, cfg.edge, 14, 2.8, 14)
+	swordModels[name] = { model = m, root = root, core = core, guard = guard, grip = grip, cfg = cfg }
+end
+local magicFolder = Instance.new("Folder"); magicFolder.Parent = auraFolder
+local bookCoverL = makePart("BookCoverL", Vector3.new(2.6,0.22,3.6), Color3.fromRGB(70,22,130), Enum.Material.Metal, magicFolder)
+local bookCoverR = makePart("BookCoverR", Vector3.new(2.6,0.22,3.6), Color3.fromRGB(70,22,130), Enum.Material.Metal, magicFolder)
+local bookPages  = makePart("BookPages",  Vector3.new(4.8,0.65,3.2), Color3.fromRGB(235,225,255), Enum.Material.Neon, magicFolder)
+local bookRune   = makePart("BookRune",   Vector3.new(5.8,0.14,5.8), Color3.fromRGB(165,85,255), Enum.Material.Neon, magicFolder, Enum.PartType.Cylinder, 0.35)
+local bookLight  = Instance.new("PointLight"); bookLight.Color = Color3.fromRGB(175,95,255); bookLight.Enabled = false; bookLight.Parent = bookPages
+
+local staffShaft   = makePart("StaffShaft",   Vector3.new(0.42,8.6,0.42), Color3.fromRGB(45,35,65), Enum.Material.Metal, magicFolder)
+local staffCrystal = makePart("StaffCrystal", Vector3.new(1.85,1.85,1.85), Color3.fromRGB(75,225,255), Enum.Material.Neon, magicFolder, Enum.PartType.Ball)
+local staffHalo    = makePart("StaffHalo",    Vector3.new(3.2,0.22,3.2), Color3.fromRGB(120,235,255), Enum.Material.Neon, magicFolder, Enum.PartType.Cylinder, 0.3)
+local staffLight   = Instance.new("PointLight"); staffLight.Color = Color3.fromRGB(85,225,255); staffLight.Enabled = false; staffLight.Parent = staffCrystal
+
+local function setModelVisible(model, vis)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then d.Transparency = vis and (d.Name == "Dome" and 0.25 or d.Name == "Halo" and 0.78 or 0) or 1
+		elseif d:IsA("ParticleEmitter") or d:IsA("PointLight") then d.Enabled = vis end
+	end
+end
+local function setGroupVisible(group, vis)
+	for _, p in ipairs(group) do p.Transparency = vis and (p.Name:find("Rune") or p.Name:find("Halo") and 0.35 or 0) or 1 end
+end
+setModelVisible(blackHoleModel, false); setModelVisible(crownModel, false); setModelVisible(trophyModel, false); setModelVisible(ufoModel, false)
+railgunPart.Transparency = 1; blasterPart.Transparency = 1
+for _, s in pairs(swordModels) do setModelVisible(s.model, false) end
+setGroupVisible({ bookCoverL, bookCoverR, bookPages, bookRune }, false); setGroupVisible({ staffShaft, staffCrystal, staffHalo }, false)
+local function getAimPoint()
+	local char = player.Character; local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local params = RaycastParams.new(); params.FilterDescendantsInstances = { char, auraFolder, vfxFolder }; params.FilterType = Enum.RaycastFilterType.Exclude
+	local res = Workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * 220, params)
+	return res and res.Position or (hrp and (hrp.Position + hrp.CFrame.LookVector * 35) or (camera.CFrame.Position + camera.CFrame.LookVector * 220))
+end
+
+local function fireBeam(a, b, color, width)
+	local dist = (b - a).Magnitude
+	local beam = makePart("Beam", Vector3.new(width, width, dist), color, Enum.Material.Neon, vfxFolder, nil, 0.15)
+	beam.CFrame = CFrame.lookAt(a, b) * CFrame.new(0, 0, -dist / 2)
+	addCameraShake(0.65)
+	TweenService:Create(beam, TweenInfo.new(0.5), { Size = Vector3.new(width*2.1, width*2.1, dist), Transparency = 1 }):Play()
+	task.delay(0.55, function() if beam then beam:Destroy() end end)
+end
+
+local function fireGiantBlueOrb(a, target, isBlaster)
+	local orb = makePart("Orb", Vector3.new(7,7,7), Color3.fromRGB(40,175,255), Enum.Material.Neon, vfxFolder, Enum.PartType.Ball); orb.Position = a
+	local tw = TweenService:Create(orb, TweenInfo.new(math.clamp((target-a).Magnitude/160, 0.12, 1.4), Enum.EasingStyle.Linear), { Position = target }); tw:Play()
+	tw.Completed:Connect(function()
+		if orb then orb:Destroy() end
+		local rad = isBlaster and 80 or 26
+		local blast = makePart("Blast", Vector3.new(rad*2, rad*2, rad*2), Color3.fromRGB(30,150,255), Enum.Material.Neon, vfxFolder, Enum.PartType.Ball, 0.45); blast.Position = target
+		addCameraShake(isBlaster and 1.3 or 0.7)
+		TweenService:Create(blast, TweenInfo.new(0.55), { Size = Vector3.new(rad*2.4, rad*2.4, rad*2.4), Transparency = 1 }):Play()
+		task.delay(0.6, function() if blast then blast:Destroy() end end)
+	end)
+end
+
+local function triggerUfoShot(mode)
+	local u = State.Special.UFO; if not u.Enabled then return end
+	local startPos = mode == "BLASTER" and blasterPart.Position or railgunPart.Position
+	local target = getAimPoint()
+	if mode == "BLASTER" then
+		local step = u.CycleIndex % 3; u.CycleIndex += 1
+		if step < 2 then fireGiantBlueOrb(startPos, target, true) else fireBeam(startPos, target, Color3.fromRGB(50,190,255), 9) end
+	else fireGiantBlueOrb(startPos, target, false) end
+end
+UserInputService.InputBegan:Connect(function(inp, gp)
+	if not gp and inp.UserInputType == Enum.UserInputType.MouseButton1 and State.Special.UFO.ClickShoot and State.Special.UFO.Enabled then
+		triggerUfoShot(State.Special.UFO.BlasterEquipped and "BLASTER" or "RAILGUN")
+	end
+end)
+local function spawnGiantSwordSlam(target, bladeCol, edgeCol, onImpact)
+	local m = Instance.new("Model"); m.Parent = vfxFolder
+	local blade = makePart("Blade", Vector3.new(3.8,34,8.5), bladeCol, Enum.Material.Neon, m)
+	local guard = makePart("Guard", Vector3.new(5.5,3.2,18), edgeCol, Enum.Material.Metal, m)
+	blade.CFrame = CFrame.new(target + Vector3.new(0,95,0)) * CFrame.Angles(0,0,math.rad(180))
+	local tw = TweenService:Create(blade, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingStyle.In), { CFrame = CFrame.new(target + Vector3.new(0,14,0)) * CFrame.Angles(0,0,math.rad(180)) }); tw:Play()
+	task.spawn(function() while blade.Parent and blade.Position.Y > target.Y + 16 do guard.CFrame = blade.CFrame * CFrame.new(0,-14,0); RunService.RenderStepped:Wait() end end)
+	tw.Completed:Connect(function()
+		addCameraShake(1.4)
+		if onImpact then onImpact(target) end
+		task.delay(1.6, function() if m then m:Destroy() end end)
+	end)
+end
+
+local function spawnBlackHoleEvent(center, pull)
+	pulseScreenDark(2.8, -0.65, 0.45); addCameraShake(1.2)
+	local bh = makePart("SkyBH", Vector3.new(34,34,34), Color3.new(), Enum.Material.SmoothPlastic, vfxFolder, Enum.PartType.Ball); bh.Position = center + Vector3.new(0,22,0)
+	if pull then
+		local t0 = os.clock()
+		task.spawn(function() while os.clock() - t0 < 2.2 do local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if hrp then hrp.CFrame = hrp.CFrame:Lerp(CFrame.new(hrp.Position + (center - hrp.Position).Unit * 2.2), 0.35) end; task.wait(0.05) end end)
+	end
+	task.delay(2.5, function() if bh then bh:Destroy() end end)
+end
+
+local SwordAbilities = {
+	Fire = {
+		{ name = "Fire Breath", run = function() fireBeam(swordModels.Fire.root.Position, getAimPoint(), Color3.fromRGB(255,110,25), 9) end },
+		{ name = "Giant Sword", run = function() spawnGiantSwordSlam(getAimPoint(), Color3.fromRGB(255,85,20), Color3.fromRGB(255,200,60), function(p) for i=1,8 do local a=i/8*math.pi*2; local f=makePart("F",Vector3.new(9,12,9),Color3.fromRGB(255,105,20),Enum.Material.Neon,vfxFolder,nil,0.35); f.Position=p+Vector3.new(math.cos(a)*16,5,math.sin(a)*16); task.delay(2.2,function() if f then f:Destroy() end end) end end) end },
+	},
+	BlackHole = {
+		{ name = "Black Hole", run = function() local t=getAimPoint(); fireBeam(swordModels.BlackHole.root.Position, t+Vector3.new(0,12,0), Color3.fromRGB(130,30,255), 5); spawnBlackHoleEvent(t+Vector3.new(0,14,0), false) end },
+		{ name = "Giant Sword", run = function() spawnGiantSwordSlam(getAimPoint(), Color3.fromRGB(15,10,25), Color3.fromRGB(170,50,255), function(p) spawnBlackHoleEvent(p+Vector3.new(0,6,0), true) end) end },
+	},
+	Light = {
+		{ name = "Giant Sword", run = function() spawnGiantSwordSlam(getAimPoint(), Color3.fromRGB(255,252,225), Color3.fromRGB(255,230,110), function(p) local n=State.Settings.AntiLag and 35 or 100; for i=1,n do local a=i/n*math.pi*2*5; local r=(i%10)*5.2; local s=makePart("LB",Vector3.new(0.4,9,1.4),Color3.fromRGB(255,248,190),Enum.Material.Neon,vfxFolder,nil,0.15); s.Position=p+Vector3.new(math.cos(a)*r,12,math.sin(a)*r); task.delay(1.1,function() if s then s:Destroy() end end) end end) end },
+		{ name = "Light Beam", run = function() fireBeam(swordModels.Light.root.Position, getAimPoint(), Color3.fromRGB(255,250,210), 11) end },
+	},
+	Dark = {
+		{ name = "Meteor", run = function() local t=getAimPoint(); pulseScreenDark(2.2,-0.45,0.3); for i=1,4 do task.delay((i-1)*0.25,function() local m=makePart("M",Vector3.new(16,16,16),Color3.fromRGB(45,18,72),Enum.Material.Slate,vfxFolder); m.Position=t+Vector3.new(math.cos(i)*24,0,math.sin(i)*24); addCameraShake(1.1); task.delay(1.1,function() if m then m:Destroy() end end) end) end end },
+		{ name = "Giant Sword", run = function() spawnGiantSwordSlam(getAimPoint(), Color3.fromRGB(45,15,75), Color3.fromRGB(165,70,255)) end },
+	},
+	Water = {
+		{ name = "Tsunami Wave", run = function() local t=getAimPoint(); local w=makePart("W",Vector3.new(12,16,12),Color3.fromRGB(25,175,255),Enum.Material.Glass,vfxFolder,Enum.PartType.Cylinder,0.3); w.CFrame=CFrame.new(t+Vector3.new(0,8,0)); addCameraShake(0.95); TweenService:Create(w,TweenInfo.new(0.9),{Size=Vector3.new(95,18,95),Transparency=1}):Play(); task.delay(0.95,function() if w then w:Destroy() end end) end },
+		{ name = "Giant Sword", run = function() spawnGiantSwordSlam(getAimPoint(), Color3.fromRGB(20,155,255), Color3.fromRGB(150,240,255), function(p) for i=1,6 do local a=i/6*math.pi*2; local s=makePart("HS",Vector3.new(10,14,10),Color3.fromRGB(45,195,255),Enum.Material.Neon,vfxFolder,nil,0.35); s.Position=p+Vector3.new(math.cos(a)*18,6,math.sin(a)*18); task.delay(1.2,function() if s then s:Destroy() end end) end end) end },
+	},
+}
+local function applyAntiLag(enabled)
+	State.Settings.AntiLag = enabled
+	for _, d in ipairs(auraFolder:GetDescendants()) do
+		if d:IsA("ParticleEmitter") then local br = d:GetAttribute("BaseRate") or 16; d.Rate = enabled and math.max(2, math.floor(br*0.25)) or br end
+	end
+	pcall(function() settings().Rendering.QualityLevel = enabled and Enum.QualityLevel.Level03 or Enum.QualityLevel.Automatic end)
+end
+
+local mainFrame = Instance.new("Frame"); mainFrame.Size = UDim2.fromOffset(475,555); mainFrame.Position = UDim2.fromScale(0.03,0.14); mainFrame.BackgroundColor3 = Color3.fromRGB(14,14,20); mainFrame.Visible = false; mainFrame.Active = true; mainFrame.Draggable = true; mainFrame.Parent = gui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0,12); Instance.new("UIStroke", mainFrame).Color = Color3.fromRGB(150,55,255)
+local uiScale = Instance.new("UIScale"); uiScale.Parent = mainFrame
+
+local header = Instance.new("TextLabel"); header.Size = UDim2.new(1,0,0,42); header.BackgroundColor3 = Color3.fromRGB(24,16,38); header.Text = "AURA HUB"; header.TextColor3 = Color3.new(1,1,1); header.Font = Enum.Font.GothamBlack; header.TextSize = 18; header.Parent = mainFrame
+local tabBar = Instance.new("Frame"); tabBar.Size = UDim2.new(1,-16,0,34); tabBar.Position = UDim2.fromOffset(8,48); tabBar.BackgroundTransparency = 1; tabBar.Parent = mainFrame
+
+local tabButtons, tabFrames = {}, {}
+for i, name in ipairs({ "NORMAL", "SPECIAL", "SETTINGS", "ABOUT" }) do
+	local b = Instance.new("TextButton"); b.Size = UDim2.new(0.235,0,1,0); b.Position = UDim2.new((i-1)*0.253,0,0,0); b.Text = name; b.Font = Enum.Font.GothamBold; b.TextSize = 11; b.TextColor3 = Color3.new(1,1,1); b.BackgroundColor3 = i==1 and Color3.fromRGB(120,40,230) or Color3.fromRGB(32,32,46); b.Parent = tabBar
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0,8)
+	local sf = Instance.new("ScrollingFrame"); sf.Size = UDim2.new(1,-16,1,-94); sf.Position = UDim2.fromOffset(8,90); sf.BackgroundTransparency = 1; sf.ScrollBarThickness = 5; sf.AutomaticCanvasSize = Enum.AutomaticSize.Y; sf.Visible = i==1; sf.Parent = mainFrame
+	Instance.new("UIListLayout", sf).Padding = UDim.new(0,10)
+	tabButtons[name], tabFrames[name] = b, sf
+	b.MouseButton1Click:Connect(function()
+		for k, f in pairs(tabFrames) do f.Visible = (k==name); tabButtons[k].BackgroundColor3 = (k==name) and Color3.fromRGB(120,40,230) or Color3.fromRGB(32,32,46) end
+	end)
+end
+
+local function addSection(parent, title, h)
+	local s = Instance.new("Frame"); s.Size = UDim2.new(1,-6,0,h); s.BackgroundColor3 = Color3.fromRGB(22,22,32); s.Parent = parent; Instance.new("UICorner", s).CornerRadius = UDim.new(0,10)
+	local l = Instance.new("TextLabel"); l.Size = UDim2.new(1,-16,0,26); l.Position = UDim2.fromOffset(8,4); l.BackgroundTransparency = 1; l.TextXAlignment = Enum.TextXAlignment.Left; l.Text = title; l.TextColor3 = Color3.fromRGB(225,195,255); l.Font = Enum.Font.GothamBold; l.TextSize = 14; l.Parent = s
+	return s
+end
+local function addToggle(parent, x, y, w, label, init, cb)
+	local b = Instance.new("TextButton"); b.Size = UDim2.new(w,0,0,28); b.Position = UDim2.new(x,0,0,y); b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.TextColor3 = Color3.new(1,1,1); b.Parent = parent; Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
+	local act = init; local function ref() b.Text = label..": "..(act and "ON" or "OFF"); b.BackgroundColor3 = act and Color3.fromRGB(45,175,95) or Color3.fromRGB(65,45,90) end; ref()
+	b.MouseButton1Click:Connect(function() act = not act; ref(); cb(act) end); return b
+end
+local function addStepper(parent, y, label, cfg, key, mn, mx)
+	local row = Instance.new("Frame"); row.Size = UDim2.new(1,-16,0,26); row.Position = UDim2.fromOffset(8,y); row.BackgroundTransparency = 1; row.Parent = parent
+	local l = Instance.new("TextLabel"); l.Size = UDim2.new(0.58,0,1,0); l.BackgroundTransparency = 1; l.TextXAlignment = Enum.TextXAlignment.Left; l.TextColor3 = Color3.fromRGB(215,215,230); l.Font = Enum.Font.Gotham; l.TextSize = 12; l.Parent = row
+	local minus = Instance.new("TextButton"); minus.Size = UDim2.fromOffset(32,24); minus.Position = UDim2.new(0.64,0,0,1); minus.Text = "-"; minus.Parent = row
+	local plus = Instance.new("TextButton"); plus.Size = UDim2.fromOffset(32,24); plus.Position = UDim2.new(0.84,0,0,1); plus.Text = "+"; plus.Parent = row
+	local function ref() l.Text = string.format("%s: %d (%d-%d)", label, cfg[key], mn, mx) end; ref()
+	minus.MouseButton1Click:Connect(function() cfg[key] = math.clamp(cfg[key]-1, mn, mx); ref() end)
+	plus.MouseButton1Click:Connect(function() cfg[key] = math.clamp(cfg[key]+1, mn, mx); ref() end)
+end
+local normalTab = tabFrames.NORMAL
+local bhSec = addSection(normalTab, "1. 3D Black Hole", 148)
+addToggle(bhSec, 0.02, 34, 0.46, "Black Hole", false, function(v) State.Normal.BlackHole.Enabled = v; setModelVisible(blackHoleModel, v); groundLight.Enabled = v or State.Special.Swords.BlackHole end)
+addStepper(bhSec, 66, "Aura Speed", State.Normal.BlackHole, "Speed", 2, 15); addStepper(bhSec, 94, "Aura Size", State.Normal.BlackHole, "Size", 2, 15); addStepper(bhSec, 120, "Aura Height", State.Normal.BlackHole, "Height", 2, 15)
+
+local crSec = addSection(normalTab, "2. Golden Crown", 148)
+addToggle(crSec, 0.02, 34, 0.46, "Crown", false, function(v) State.Normal.Crown.Enabled = v; setModelVisible(crownModel, v) end)
+addStepper(crSec, 66, "Aura Speed", State.Normal.Crown, "Speed", 2, 15); addStepper(crSec, 94, "Aura Size", State.Normal.Crown, "Size", 2, 15); addStepper(crSec, 120, "Aura Height", State.Normal.Crown, "Height", 2, 15)
+
+local trSec = addSection(normalTab, "3. Golden Trophy", 148)
+addToggle(trSec, 0.02, 34, 0.46, "Trophy", false, function(v) State.Normal.Trophy.Enabled = v; setModelVisible(trophyModel, v) end)
+addStepper(trSec, 66, "Aura Speed", State.Normal.Trophy, "Speed", 2, 15); addStepper(trSec, 94, "Aura Size", State.Normal.Trophy, "Size", 2, 15); addStepper(trSec, 120, "Aura Height", State.Normal.Trophy, "Height", 2, 15)
+local specialTab = tabFrames.SPECIAL
+local activeWeaponMode = "RAILGUN"
+local weaponMiniUI = Instance.new("Frame"); weaponMiniUI.Size = UDim2.fromOffset(250,185); weaponMiniUI.Position = UDim2.fromScale(0.55,0.14); weaponMiniUI.BackgroundColor3 = Color3.fromRGB(16,20,34); weaponMiniUI.Visible = false; weaponMiniUI.Active = true; weaponMiniUI.Draggable = true; weaponMiniUI.Parent = gui
+local weaponTitle = Instance.new("TextLabel"); weaponTitle.Size = UDim2.new(1,-12,0,30); weaponTitle.BackgroundTransparency = 1; weaponTitle.Text = "RAILGUN UI"; weaponTitle.TextColor3 = Color3.fromRGB(120,220,255); weaponTitle.Font = Enum.Font.GothamBold; weaponTitle.Parent = weaponMiniUI
+addToggle(weaponMiniUI, 0.03, 38, 0.94, "UFO Fly", false, function(v) State.Special.UFO.Flying = v; camera.CameraType = (v and State.Special.UFO.Enabled) and Enum.CameraType.Scriptable or Enum.CameraType.Custom end)
+addToggle(weaponMiniUI, 0.03, 74, 0.94, "Auto Shoot", false, function(v) State.Special.UFO.AutoShoot = v end)
+addToggle(weaponMiniUI, 0.03, 110, 0.94, "Click Shoot", false, function(v) State.Special.UFO.ClickShoot = v end)
+
+local ufoSec = addSection(specialTab, "1. UFO + RAILGUN + RAIL BLASTER", 232)
+addToggle(ufoSec, 0.02, 34, 0.46, "UFO", false, function(v) State.Special.UFO.Enabled = v; setModelVisible(ufoModel, v) end)
+addToggle(ufoSec, 0.52, 34, 0.46, "Orbit Head", true, function(v) State.Special.UFO.OrbitHead = v end)
+addStepper(ufoSec, 68, "Orbit Speed", State.Special.UFO, "Speed", 2, 15); addStepper(ufoSec, 96, "UFO Size", State.Special.UFO, "Size", 2, 15); addStepper(ufoSec, 124, "UFO Height", State.Special.UFO, "Height", 2, 15)
+addToggle(ufoSec, 0.02, 158, 0.46, "RAILGUN", false, function(v) State.Special.UFO.RailgunEquipped = v; railgunPart.Transparency = (v and State.Special.UFO.Enabled) and 0 or 1; activeWeaponMode = "RAILGUN"; weaponTitle.Text = "RAILGUN UI"; weaponMiniUI.Visible = v or State.Special.UFO.BlasterEquipped end)
+addToggle(ufoSec, 0.52, 158, 0.46, "RAIL BLASTER", false, function(v) State.Special.UFO.BlasterEquipped = v; blasterPart.Transparency = (v and State.Special.UFO.Enabled) and 0 or 1; activeWeaponMode = v and "BLASTER" or "RAILGUN"; weaponTitle.Text = v and "RAIL BLASTER UI" or "RAILGUN UI"; weaponMiniUI.Visible = v or State.Special.UFO.RailgunEquipped end)
+
+local function makeMiniUI(title, col, pos, buttons)
+	local f = Instance.new("Frame"); f.Size = UDim2.fromOffset(220,128); f.Position = pos; f.BackgroundColor3 = Color3.fromRGB(16,16,26); f.Visible = false; f.Active = true; f.Draggable = true; f.Parent = gui
+	local l = Instance.new("TextLabel"); l.Size = UDim2.new(1,-10,0,26); l.BackgroundTransparency = 1; l.Text = title; l.TextColor3 = col; l.Font = Enum.Font.GothamBold; l.Parent = f
+	for i, sp in ipairs(buttons) do local b = Instance.new("TextButton"); b.Size = UDim2.new(1,-16,0,34); b.Position = UDim2.fromOffset(8,34+(i-1)*42); b.Text = sp.name; b.Parent = f; b.MouseButton1Click:Connect(sp.run) end
+	return f
+end
+
+local swSec = addSection(specialTab, "2. 5 Elemental Swords", 268)
+addToggle(swSec, 0.02, 34, 0.96, "Orbit Swords", false, function(v) State.Special.OrbitSwords = v end)
+for i, sName in ipairs(swordOrder) do
+	local ui = makeMiniUI(sName.." UI", swordConfigs[sName].edge, UDim2.fromScale(0.76, 0.12+(i%3)*0.23), SwordAbilities[sName])
+	local y = 70+(i-1)*38
+	addToggle(swSec, 0.02, y, 0.56, sName, false, function(v) State.Special.Swords[sName] = v; setModelVisible(swordModels[sName].model, v); groundLight.Enabled = State.Normal.BlackHole.Enabled or State.Special.Swords.BlackHole end)
+	local ob = Instance.new("TextButton"); ob.Size = UDim2.new(0.38,0,0,28); ob.Position = UDim2.new(0.60,0,0,y); ob.Text = "Open UI"; ob.Parent = swSec; ob.MouseButton1Click:Connect(function() ui.Visible = not ui.Visible end)
+end
+
+local bookUI = makeMiniUI("MAGIC BOOK UI", Color3.fromRGB(175,95,255), UDim2.fromScale(0.55,0.52), { { name="Arcane Nova", run=function() addCameraShake(1.1) end }, { name="Rune Barrage", run=function() addCameraShake(0.85) end } })
+local staffUI = makeMiniUI("MAGIC STAFF UI", Color3.fromRGB(85,225,255), UDim2.fromScale(0.55,0.74), { { name="Staff Beam", run=function() fireBeam(staffCrystal.Position, getAimPoint(), Color3.fromRGB(70,225,255), 7) end }, { name="Meteor Pillar", run=function() addCameraShake(1.35) end } })
+local mgSec = addSection(specialTab, "3. Magic Book & Staff", 122)
+addToggle(mgSec, 0.02, 34, 0.56, "Magic Book", false, function(v) State.Special.Magic.BookEnabled = v; bookLight.Enabled = v; setGroupVisible({bookCoverL,bookCoverR,bookPages,bookRune}, v) end)
+local bub = Instance.new("TextButton"); bub.Size = UDim2.new(0.38,0,0,28); bub.Position = UDim2.new(0.60,0,0,34); bub.Text = "Open UI"; bub.Parent = mgSec; bub.MouseButton1Click:Connect(function() bookUI.Visible = not bookUI.Visible end)
+addToggle(mgSec, 0.02, 72, 0.56, "Magic Staff", false, function(v) State.Special.Magic.StaffEnabled = v; staffLight.Enabled = v; setGroupVisible({staffShaft,staffCrystal,staffHalo}, v) end)
+local sub = Instance.new("TextButton"); sub.Size = UDim2.new(0.38,0,0,28); sub.Position = UDim2.new(0.60,0,0,72); sub.Text = "Open UI"; sub.Parent = mgSec; sub.MouseButton1Click:Connect(function() staffUI.Visible = not staffUI.Visible end)
+local function buildOwnerCard(parent, y)
+	local av = Instance.new("ImageLabel"); av.Size = UDim2.fromOffset(64,64); av.Position = UDim2.fromOffset(10,y); av.Parent = parent; Instance.new("UICorner", av).CornerRadius = UDim.new(1,0); loadOwnerAvatar(av, OWNER_USERNAME)
+	local nl = Instance.new("TextLabel"); nl.Size = UDim2.new(1,-90,0,26); nl.Position = UDim2.fromOffset(84,y+4); nl.BackgroundTransparency = 1; nl.TextXAlignment = Enum.TextXAlignment.Left; nl.Text = OWNER_USERNAME; nl.TextColor3 = Color3.new(1,1,1); nl.Font = Enum.Font.GothamBold; nl.Parent = parent
+	local bg = Instance.new("TextLabel"); bg.Size = UDim2.fromOffset(118,24); bg.Position = UDim2.fromOffset(84,y+34); bg.BackgroundColor3 = Color3.fromRGB(70,44,15); bg.Text = "OWNER👑"; bg.TextColor3 = Color3.fromRGB(255,225,95); bg.Font = Enum.Font.GothamBlack; bg.Parent = parent
+end
+
+local settingsTab = tabFrames.SETTINGS
+local s1 = addSection(settingsTab, "1. Owner Profile", 112); buildOwnerCard(s1, 34)
+local s2 = addSection(settingsTab, "2. UI Size", 84)
+for i, v in ipairs({ 80, 90, 100, 110 }) do
+	local b = Instance.new("TextButton"); b.Size = UDim2.new(0.22,0,0,34); b.Position = UDim2.new(0.02+(i-1)*0.245,0,0,38); b.Text = tostring(v); b.Parent = s2; b.MouseButton1Click:Connect(function() uiScale.Scale = v/100 end)
+end
+local s3 = addSection(settingsTab, "3. Quick Controls", 84)
+local cb = Instance.new("TextButton"); cb.Size = UDim2.new(0.96,0,0,34); cb.Position = UDim2.new(0.02,0,0,38); cb.Text = "Clear VFX"; cb.Parent = s3; cb.MouseButton1Click:Connect(function() vfxFolder:ClearAllChildren() end)
+local s4 = addSection(settingsTab, "4. Anti-Lag", 84); addToggle(s4, 0.02, 38, 0.96, "Anti-Lag", false, applyAntiLag)
+local s5 = addSection(settingsTab, "5. About Aura Hub", 96)
+local desc = Instance.new("TextLabel"); desc.Size = UDim2.new(1,-16,1,-32); desc.Position = UDim2.fromOffset(8,30); desc.BackgroundTransparency = 1; desc.TextWrapped = true; desc.TextColor3 = Color3.fromRGB(210,210,228); desc.Text = "AURA HUB: DJ loading, Normal/Special Auras, Sword UIs, UI Scale & Anti-Lag."; desc.Parent = s5
+
+local aboutTab = tabFrames.ABOUT
+local a1 = addSection(aboutTab, "1. Owner Profile", 112); buildOwnerCard(a1, 34)
+local a2 = addSection(aboutTab, "2. Contact", 128)
+for i, line in ipairs({ "Roblox - "..OWNER_USERNAME, "Instagram - "..OWNER_INSTAGRAM, "Discord - "..OWNER_DISCORD }) do
+	local r = Instance.new("TextLabel"); r.Size = UDim2.new(1,-16,0,26); r.Position = UDim2.fromOffset(8,32+(i-1)*30); r.BackgroundColor3 = Color3.fromRGB(30,30,44); r.TextXAlignment = Enum.TextXAlignment.Left; r.Text = "  "..line; r.TextColor3 = Color3.new(1,1,1); r.Parent = a2
+end
+local elapsed, loadingDone, autoShootTimer = 0, false, 0
+RunService.RenderStepped:Connect(function(dt)
+	if not loadingDone then
+		elapsed += dt
+		local beat = math.abs(math.sin(elapsed * 10.5))
+		stageHolder.Position = UDim2.new(0.5, math.random(-5,5)*beat, 0.5, math.random(-5,5)*beat)
+		speakerL.Position = UDim2.new(0.32, -beat*10, 0.68, 0); speakerR.Position = UDim2.new(0.68, beat*10, 0.68, 0)
+		for _, r in ipairs(rings) do r.frame.Size = UDim2.fromScale(r.base+beat*0.055, r.base+beat*0.055); r.stroke.Thickness = 5+beat*7 end
+		if elapsed >= 4.5 then loadingDone = true; loadingFrame.Visible = false; mainFrame.Visible = true end
+	end
+	if shakeIntensity > 0.01 then
+		camera.CFrame = camera.CFrame * CFrame.new((math.random()-0.5)*shakeIntensity, (math.random()-0.5)*shakeIntensity, (math.random()-0.5)*shakeIntensity)
+		shakeIntensity = math.max(0, shakeIntensity - dt * 2.4)
+	end
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+	local t = os.clock(); groundLightPart.Position = hrp.Position - Vector3.new(0, 2.5, 0)
+
+	if State.Normal.BlackHole.Enabled then
+		local s = State.Normal.BlackHole.Size/5; local pos = hrp.Position + Vector3.new(0, State.Normal.BlackHole.Height, 0)
+		bhCore.Size = Vector3.new(4,4,4)*s; bhCore.CFrame = CFrame.new(pos); bhHalo.Size = Vector3.new(4.6,4.6,4.6)*s; bhHalo.CFrame = CFrame.new(pos)
+		for _, r in ipairs(bhRings) do local d=(r.base*0.65)*s; r.part.Size=Vector3.new(d,0.25*s,d); r.part.CFrame=CFrame.new(pos)*CFrame.Angles(math.rad(r.idx*24),t*State.Normal.BlackHole.Speed*(r.idx%2==0 and -1 or 1),math.rad(r.idx*15)) end
+	end
+	if State.Normal.Crown.Enabled then
+		local s = State.Normal.Crown.Size/5; local pos = hrp.Position + Vector3.new(0, State.Normal.Crown.Height+1.8, 0)
+		crownBase.Size = Vector3.new(4.2,1.3,4.2)*s; crownBase.CFrame = CFrame.new(pos)*CFrame.Angles(0,t*State.Normal.Crown.Speed,0); crownTrim.CFrame = crownBase.CFrame
+		for i, sp in ipairs(crownSpikes) do local a=i/#crownSpikes*math.pi*2+t*State.Normal.Crown.Speed; sp.Size=Vector3.new(0.5,2,0.5)*s; sp.CFrame=CFrame.new(pos+Vector3.new(math.cos(a)*2*s,1.1*s,math.sin(a)*2*s)) end
+	end
+	if State.Normal.Trophy.Enabled then
+		local s = State.Normal.Trophy.Size/5; local pos = (hrp.CFrame*CFrame.new(0, State.Normal.Trophy.Height-1, 6.5)).Position
+		trophyBase.CFrame = CFrame.new(pos-Vector3.new(0,2.2*s,0)); trophyStem.CFrame = CFrame.new(pos-Vector3.new(0,0.6*s,0)); trophyCup.CFrame = CFrame.new(pos+Vector3.new(0,1.6*s,0))*CFrame.Angles(0,t*State.Normal.Trophy.Speed,0); trophyRim.CFrame = CFrame.new(pos+Vector3.new(0,3.2*s,0))
+	end
+	local u = State.Special.UFO
+	if u.Enabled then
+		local s = u.Size/5
+		if u.Flying then
+			local mv = Vector3.zero
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then mv += camera.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then mv -= camera.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then mv += camera.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then mv -= camera.CFrame.RightVector end
+			if mv.Magnitude > 0 then u.Pos += mv.Unit * (42*u.Speed/6) * dt end
+			camera.CFrame = CFrame.lookAt(u.Pos - camera.CFrame.LookVector*18 + Vector3.new(0,6,0), u.Pos + camera.CFrame.LookVector*20)
+		elseif u.OrbitHead then
+			u.Pos = hrp.Position + Vector3.new(math.cos(t*u.Speed)*7.5, u.Height+2.5, math.sin(t*u.Speed)*7.5)
+		else
+			u.Pos = hrp.Position + Vector3.new(0, u.Height+3.5, 0)
+		end
+		local cf = CFrame.new(u.Pos)*CFrame.Angles(0,t*1.4,0); ufoBody.CFrame=cf; ufoRing.CFrame=cf; ufoDome.CFrame=cf*CFrame.new(0,1.2*s,0); railgunPart.CFrame=cf*CFrame.new(0,1.8*s,0); blasterPart.CFrame=cf*CFrame.new(0,-1.7*s,0)
+		if u.AutoShoot then autoShootTimer += dt; if autoShootTimer >= 1.1 then autoShootTimer = 0; fireBeam(u.BlasterEquipped and blasterPart.Position or railgunPart.Position, getAimPoint(), Color3.fromRGB(50,190,255), 8) end end
+	end
+	local active = {}; for _, n in ipairs(swordOrder) do if State.Special.Swords[n] then table.insert(active, n) end end
+	for i, n in ipairs(active) do
+		local e = swordModels[n]; local cf = State.Special.OrbitSwords and (CFrame.new(hrp.Position+Vector3.new(math.cos(i/#active*math.pi*2+t*2.4)*8.5,3.2,math.sin(i/#active*math.pi*2+t*2.4)*8.5))*CFrame.Angles(0,t*2.4,0)) or (hrp.CFrame*CFrame.new((i-(#active+1)/2)*3.3,2.9,5.2)*CFrame.Angles(math.rad(-25),0,0))
+		e.root.CFrame = e.root.CFrame:Lerp(cf, math.clamp(dt*12,0,1)); e.core.CFrame = e.root.CFrame; e.guard.CFrame = e.root.CFrame*CFrame.new(0,-1.6,0); e.grip.CFrame = e.root.CFrame*CFrame.new(0,-2.5,0)
+	end
+	if State.Special.Magic.BookEnabled then local b = hrp.CFrame*CFrame.new(-6.2,3.6+math.sin(t*2.5)*0.6,-1.5); bookPages.CFrame=b; bookCoverL.CFrame=b*CFrame.new(-1.35,-0.35,0); bookCoverR.CFrame=b*CFrame.new(1.35,-0.35,0); bookRune.CFrame=CFrame.new(b.Position-Vector3.new(0,1.3,0))*CFrame.Angles(0,t*2.2,0) end
+	if State.Special.Magic.StaffEnabled then local s = hrp.CFrame*CFrame.new(5.8,3.5+math.cos(t*2.2)*0.5,-1.2); staffShaft.CFrame=s; staffCrystal.CFrame=s*CFrame.new(0,4.9,0)*CFrame.Angles(0,t*3,0); staffHalo.CFrame=s*CFrame.new(0,4.9,0)*CFrame.Angles(0,-t*2.5,0) end
+end)
